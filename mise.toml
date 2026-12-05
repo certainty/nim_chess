@@ -1,11 +1,15 @@
 [tools]
 nim = "2.4.2"
 
-[tasks.build]
-run = "nimble build"
+[tasks.compile]
+run = 'nim c -r --verbosity\:0 --hint\[Processing\]\:off --excessiveStackTrace\:on src/nim_chess'
 
-[tasks.release]
-run = "nimble build -d:release"
+[tasks.exec]
+depends = "compile"
+run = './build/nim_chess'
 
 [tasks.checks]
 run = "nimble test"
+
+[env]
+_.path = "~/.nimble/bin"

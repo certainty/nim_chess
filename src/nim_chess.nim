@@ -1,7 +1,7 @@
-# This is just an example to get you started. A typical hybrid package
-# uses this file as the main entry point of the application.
+import nim_chess/ui/gui as gui
 
-import nim_chess/submodule
+proc main() = 
+  gui.RunBoard()
 
 when isMainModule:
-  echo(getWelcomeMessage())
+  main()
