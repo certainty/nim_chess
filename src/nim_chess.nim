@@ -1,7 +1,9 @@
-import nim_chess/ui/gui as gui
+import nim_chess/chess/types
+import nim_chess/ui/gui
 
-proc main() = 
-  gui.RunBoard()
-
+proc main() =
+  var state = newGameState()
+  runGameLoop(state)
+  
 when isMainModule:
   main()

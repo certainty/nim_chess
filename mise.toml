@@ -2,7 +2,7 @@
 nim = "2.4.2"
 
 [tasks.compile]
-run = 'nim c -r --verbosity\:0 --hint\[Processing\]\:off --excessiveStackTrace\:on src/nim_chess'
+run = 'nim c -r --verbosity\:0 --hint\[Processing\]\:off --excessiveStackTrace\:on --path:src src/nim_chess'
 
 [tasks.exec]
 depends = "compile"
