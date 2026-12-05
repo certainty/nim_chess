@@ -1,9 +1,6 @@
 import nim_chess/chess/position
 import nim_chess/chess/types
 
-import nim_chess/chess/types
-import nim_chess/chess/square
-import nim_chess/chess/position
 import nim_chess/chess/move
 
 type Engine* = object
@@ -11,10 +8,10 @@ type Engine* = object
     currentPlayer: Player
     whitePlayer: Player
 
-func newEnging*(): Engine
+proc newEngine*(): Engine =
     Engine(position: makeStartPosition(), currentPlayer: PlayerA, whitePlayer: PlayerA)
           
-func position*(engine: Engine): Position
+func position*(engine: Engine): Position =
      engine.position
          
 # proc loadPosition*(engine: var Engine, position: Position)

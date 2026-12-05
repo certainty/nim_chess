@@ -5,11 +5,10 @@ import std/tables
 import nim_chess/chess/types
 import nim_chess/chess/square
 import nim_chess/chess/position
-
+import nim_chess/engine
 
 const ranks = ["a", "b", "c", "d", "e", "f", "g", "h"]
 const spriteDimensions = 45
-
 
 type
   PieceSprite = object
@@ -19,9 +18,14 @@ type
   
   GameState = object
     squareSize: int32
+    borderSize: int32
+    dimensions: int32
+    pieceSpriteDimensions: int32
+    piecesSprites: PieceSprites
+    piecesTexture: Texture2D
+    # for now the engine is part of the state
+    engine: Engine
 
-proc newGameState*(): GameState =
-  result.squareSize = 60
 
 proc spriteRect(file, rank : int): Rectangle =
   Rectangle(
@@ -32,75 +36,74 @@ proc spriteRect(file, rank : int): Rectangle =
   )
 
 proc initPieceSprites(): PieceSprites =
-  let scale = 0.99
-  result[white(King)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[white(Queen)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[white(Bishop)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[white(Knight)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[white(Pawn)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[white(Rook)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[black(King)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[black(Queen)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[black(Bishop)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[black(Knight)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[black(Rook)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
-  result[black(Pawn)] = PieceSprite(
-    source: spriteRect(0, 0), scale: scale
-  )
+  result = initTable[Piece, PieceSprite]()
+  let scale = 0.99'f32
+  let pieceTypes = [King, Queen, Bishop, Knight, Rook, Pawn]
+  
+  for i, pieceType in pieceTypes:
+    result[white(pieceType)] = PieceSprite(
+      source: spriteRect(i, 0),
+      scale: scale
+    )
 
-proc drawPiece(texture: Texture2D, sprites: PieceSprites, piece: Piece, x, y, squareSize: float32, pieceSize: float32) =
+    result[black(pieceType)] = PieceSprite(
+      source: spriteRect(i, 1),
+      scale: scale
+    )
+
+proc newGameState*(): GameState =
+  result.borderSize = 30
+  result.squareSize = 60
+  result.dimensions = 60 * 8 + 2 * 30
+  result.engine = newEngine()
+
+proc loadSprites(state: var GameState) =
+  state.piecesTexture = loadTexture("assets/pieces-sprite.png")
+  state.piecesSprites = initPieceSprites()
+
+# returns top-left corner position of the square
+func squareToPos(gameState: GameState, square: Square): tuple[x: int32, y: int32] =
+    (
+      x: int32(ord(square.file) - ord('a')) * gameState.squareSize + 37, # TODO: don't hardcode the offset at the end
+      y: int32(8 - int(square.rank)) * gameState.squareSize + 37
+    )
+
+proc drawPiece(state: GameState, piece: Piece, x, y: int32, pieceSize: float32) =
   let
-    sprite = sprites[piece]
+    sprite = state.piecesSprites[piece]
 
   let dest = Rectangle(
-    x: x + (squareSize - pieceSize) / 2,
-    y: y + (squareSize - pieceSize) / 2,
+    x: float32(x),
+    y: float32(y),
     width: pieceSize,
     height: pieceSize
   )
 
   drawTexture(
-    texture,
+    state.piecesTexture,
     sprite.source,
     dest,
     Vector2(x: 0, y: 0),
     0,
     White
   )
+
+proc drawPieces(state: GameState) =
+  for i in pieces(state.engine.position):
+    let squarePos = squareToPos(state, i.square)
+    drawPiece(state, i.piece, squarePos.x, squarePos.y, float32(45))
   
-proc drawBorders(squareSize, borderWidth, dim : int32, color: raylib.Color = Brown) =
+proc drawBorders(state: GameState, color: raylib.Color = Brown) =
   let
-    offset : int32 = int32(floor(cast[float32](squareSize) / 2.0) + 20)
+    offset : int32 = int32(floor(cast[float32](state.squareSize) / 2.0) + 20)
     fontSize : int32 = 20
   
   for num in countup(0, 7):
     let  
       rank = fmt"{8 - num}"
       file = ranks[num]
-    drawText(rank, 10, cast[int32](num * squareSize + offset + borderWidth + fontSize), fontSize, Black)
-    drawText(file, cast[int32](num * squareSize + offset + borderWidth + fontSize), dim - fontSize - 10, fontSize, Black)
+    drawText(rank, 10, cast[int32](num * state.squareSize + offset + state.borderSize + fontSize), fontSize, Black)
+    drawText(file, cast[int32](num * state.squareSize + offset + state.borderSize + fontSize), state.dimensions - fontSize - 10, fontSize, Black)
 
 func flipColor(color, black, white: raylib.Color): raylib.Color =
   if color == white:
@@ -108,33 +111,25 @@ func flipColor(color, black, white: raylib.Color): raylib.Color =
   else:
     white
      
-proc drawSquares(squareSize, borderSize, dim : int32, white: raylib.Color = White, black : raylib.Color = Black) =
-  var color = white
-  
+proc drawSquares(state: GameState, white: raylib.Color = White, black : raylib.Color = Black) =
+  var color = white  
   for file in 0..7:
     for rank in 0..7:
-      drawRectangle(cast[int32](borderSize + file * squareSize), cast[int32](borderSize + rank * squareSize), squareSize, squareSize, color)
+      drawRectangle(cast[int32](state.borderSize + file * state.squareSize), cast[int32](state.borderSize + rank * state.squareSize), state.squareSize, state.squareSize, color)
       color = flipColor(color, white, black)
     color = flipColor(color, white, black)
 
-# returns top-left corner position of the square
-func squareToPos(gameState: GameState, square: Square): tuple[x: int32, y: int32] =
-  return (x : int32(ord(square.file) * gameState.squareSize), y: int32(ord(square.rank) * gameState.squareSize))
+proc runGameLoop*(borderSize : int32 = 30) =
+  var state = newGameState()
 
-proc runGameLoop*(state: var GameState, borderSize : int32 = 30) =
-  let dim : int32 = state.squareSize * 8 + 2 * borderSize
-  
-  initWindow(dim, dim, "chess")
+  initWindow(state.dimensions, state.dimensions, "chess")
   defer: closeWindow()
-
-  let piecesTexture = loadTexture("assets/pieces-sprite.png")
-  let sprites = initPieceSprites()
-  
+  state.loadSprites()
   setTargetFPS(60)
   
   while not windowShouldClose():
     drawing:
       clearBackground(LightGray)
-      drawBorders(state.squareSize, borderSize, dim)      
-      drawSquares(state.squareSize, borderSize, dim, raylib.Color(r: 228, g: 223, b: 170, a: 255), raylib.Color(r: 110, g: 127, b: 92, a: 255))
-      drawPiece(piecesTexture, sprites, white(King), float32(100), float32(100), float32(45), float32(45))
+      drawBorders(state)
+      drawSquares(state, raylib.Color(r: 228, g: 223, b: 170, a: 255), raylib.Color(r: 110, g: 127, b: 92, a: 255))
+      drawPieces(state)

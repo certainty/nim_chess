@@ -8,7 +8,7 @@ type
     sideToMove*: Player
 
 func boardIdx(square: Square): int =
-  (ord(square.rank) - 1 * 8 + (ord(square.file) - ord('a')))
+  (ord(square.rank) - 1) * 8 + (ord(square.file) - ord('a'))
      
 func pieceAt*(position: Position, square: Square): Option[Piece] =
   position.board[boardIdx(square)]
@@ -25,8 +25,8 @@ iterator pieces*(position: Position): tuple[square: Square, piece: Piece] =
     if piece.isSome:
       yield(square, piece.get)
 
-
-func makeStartPosition(): Position =
+  
+func makeStartPosition*(): Position =
      result.sideToMove = PlayerA
 
      result.setPiece(square('a', 1), some(white(Rook)))
