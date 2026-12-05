@@ -1,0 +1,11 @@
+[tools]
+nim = "2.4.2"
+
+[tasks.build]
+run = "nimble build"
+
+[tasks.release]
+run = "nimble build -d:release"
+
+[tasks.checks]
+run = "nimble test"
